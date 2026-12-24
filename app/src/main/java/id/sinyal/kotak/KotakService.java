@@ -24,7 +24,7 @@ public class KotakService extends Service {
     private ScheduledExecutorService exec;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private String data = "", lama = "";
-    private boolean buka = true;
+    private boolean buka = true, bisu = false;
     private int pilih = 1, tembus = 0;
 
     @Override
@@ -41,6 +41,7 @@ public class KotakService extends Service {
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .build());
 
+        bisu = getSharedPreferences("s", MODE_PRIVATE).getBoolean("bisu", false);
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -119,9 +120,11 @@ public class KotakService extends Service {
         lama = kini;
         if (barisBaru >= 0) {
             pilih = barisBaru;
-            Ringtone r = RingtoneManager.getRingtone(this,
-                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION));
-            if (r != null) r.play();
+            if (!bisu) {
+                Ringtone r = RingtoneManager.getRingtone(this,
+                        RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION));
+                if (r != null) r.play();
+            }
         }
         gambar();
     }
@@ -169,6 +172,47 @@ public class KotakService extends Service {
         v.setPadding(dp(12), dp(4), dp(4), dp(4));
         v.setOnClickListener(klik);
         return v;
+    }
+
+    private Drawable ikonSpeaker(final boolean coret) {
+        return new Drawable() {
+            private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override
+            public void draw(Canvas c) {
+                Rect b = getBounds();
+                float s = Math.min(b.width(), b.height()) / 24f;
+                p.setColor(ABU);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(2f);
+                p.setStrokeCap(Paint.Cap.ROUND);
+                p.setStrokeJoin(Paint.Join.ROUND);
+                c.save();
+                c.translate(b.exactCenterX() - 12 * s, b.exactCenterY() - 12 * s);
+                c.scale(s, s);
+                Path g = new Path();
+                g.moveTo(3, 9);
+                g.lineTo(7, 9);
+                g.lineTo(12, 5);
+                g.lineTo(12, 19);
+                g.lineTo(7, 15);
+                g.lineTo(3, 15);
+                g.close();
+                c.drawPath(g, p);
+                if (coret) {
+                    c.drawLine(3, 3, 21, 21, p);
+                } else {
+                    c.drawArc(new RectF(10, 8, 18, 16), -55, 110, false, p);
+                    c.drawArc(new RectF(7, 4, 22, 20), -55, 110, false, p);
+                }
+                c.restore();
+            }
+            @Override
+            public void setAlpha(int a) { p.setAlpha(a); }
+            @Override
+            public void setColorFilter(ColorFilter f) { p.setColorFilter(f); }
+            @Override
+            public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        };
     }
 
     private String angka(String s) {
@@ -270,8 +314,19 @@ public class KotakService extends Service {
         box.addView(bar, new LinearLayout.LayoutParams(dp(280), dp(26)));
 
         LinearLayout kaki = new LinearLayout(this);
-        kaki.setGravity(Gravity.END);
+        kaki.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         kaki.setPadding(0, dp(6), 0, 0);
+
+        ImageView suara = new ImageView(this);
+        suara.setImageDrawable(ikonSpeaker(bisu));
+        suara.setPadding(dp(8), dp(6), dp(4), dp(6));
+        suara.setOnClickListener(v -> {
+            bisu = !bisu;
+            getSharedPreferences("s", MODE_PRIVATE).edit().putBoolean("bisu", bisu).apply();
+            gambar();
+        });
+        kaki.addView(suara, new LinearLayout.LayoutParams(dp(34), dp(32)));
+
         final String semua = ada ? PAIR[pilih] + " " + p[1] + " | Entry " + p[2]
                 + " | SL " + p[3] + " | TP " + p[4] : "";
         kaki.addView(tombol("⧉", v -> { if (!semua.isEmpty()) salin(semua); }));
